@@ -1,0 +1,17 @@
+
+@UniversityManagement.API_HostAddress = https://localhost:7215
+
+### Get all students
+GET {{UniversityManagement.API_HostAddress}}/api/students
+Accept: application/json
+
+### Create a student
+POST {{UniversityManagement.API_HostAddress}}/api/students
+Content-Type: application/json
+
+{
+    "name": "Benjamin",
+    "studentId": "ST005",
+    "age": 24,
+    "gpa": 3.85
+}

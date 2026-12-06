@@ -1,0 +1,687 @@
+﻿using UniversityManagement.API.Models;
+using UniversityManagement.API.DTOs;
+using Microsoft.EntityFrameworkCore;
+using UniversityManagement.API.Data;
+namespace UniversityManagement.API.Services;
+
+public class UniversityService
+{
+    private readonly UniversityDbContext _context;
+
+    public UniversityService(UniversityDbContext context)
+    {
+        _context = context;
+    }
+    private List<UniversityMember> members = new();
+
+    public async Task<Student>? FindStudentAsync(string studentId)
+    {
+        return await _context.UniversityMembers
+            .OfType<Student>()
+            .FirstOrDefaultAsync(s => s.StudentId == studentId);
+    }
+
+    public void AddMember(UniversityMember member)
+    {
+        ArgumentNullException.ThrowIfNull(member);
+
+        if (member is Student student)
+        {
+            bool AlreadyExists = members.OfType<Student>().Any(s => s.StudentId == student.StudentId);
+            if (AlreadyExists)
+            {
+                throw new ArgumentException("Student already exists!");
+            }
+        }
+        else if (member is Lecturer lecturer)
+        {
+            bool AlreadyExists = members.OfType<Lecturer>().Any(s => s.EmployeeId == lecturer.EmployeeId);
+            if (AlreadyExists)
+            {
+                throw new ArgumentException("Lecturer already exists!");
+            }
+        }
+        else if (member is Administrator administrator)
+        {
+             bool AlreadyExists = members.OfType<Administrator>().Any(s => s.EmployeeId == administrator.EmployeeId);
+            if (AlreadyExists)
+            {
+                throw new ArgumentException("Admin already exists!");
+            }
+        }
+      
+        members.Add(member);
+
+    }
+
+    public List<Student> GetAllStudents()
+    {
+        return _context.UniversityMembers.OfType<Student>().ToList();
+    }
+
+    public List<UniversityMember> GetAllMembers()
+    {
+        return new List<UniversityMember>(members);
+    }
+
+
+    public Lecturer? FindLecturer(string employeeId)
+    {
+        return members
+            .OfType<Lecturer>()
+            .FirstOrDefault(l=>l.EmployeeId == employeeId);
+    }
+    public Administrator? FindAdministrator(string employeeId)
+    {
+        return members
+            .OfType<Administrator>()
+            .FirstOrDefault(a=>a.EmployeeId == employeeId);
+    }
+
+    public UniversityMember? FindMemberByName(string name)
+    {
+        return members
+            .FirstOrDefault(m=>m.Name == name);
+    }
+
+
+    public  Task<int> RemoveStudentAsync(string studentId)
+    {
+
+        int removedCount = members.RemoveAll(s => s is Student student && student.StudentId == studentId);
+        return Task.FromResult(removedCount);
+    }
+
+    public int RemoveLecturer(string employeeId)
+    {
+        return members.RemoveAll(l=> l is Lecturer lecturer && lecturer.EmployeeId == employeeId);
+    }
+
+    public int RemoveAdministrator(string employeeId)
+    {
+        return members.RemoveAll(a=> a is Administrator admin && admin.EmployeeId == employeeId);
+    }
+
+    public bool RemoveMember(UniversityMember member)
+    {
+       return members.Remove(member);
+    }
+
+    public async Task UpdateStudentGPAAsync(string studentId, double newGPA)
+    {
+        Student? student = await FindStudentAsync(studentId);
+
+        if (student == null)
+        {
+            throw new KeyNotFoundException(
+                $"Student with ID {studentId} not found!");
+        }
+
+        student.UpdateGPA(newGPA);
+
+        await _context.SaveChangesAsync();
+    }
+
+    //public int GetStudentCount()
+    //{
+    //  return members.OfType<Student>().Count();
+    //}
+
+    //public int GetLecturerCount()
+    //{
+    //    return members.OfType<Lecturer>().Count();
+    //}
+
+    //public int GetAdministratorCount()
+    //{
+    //    return members.OfType<Administrator>().Count();
+
+    //}
+
+    public int GetMemberCount<T>() where T : UniversityMember
+    {
+       return members.OfType<T>().Count();
+    }
+
+   
+    public List<UniversityMember> SearchMembersByName(string searchTerm)
+    {
+        if (string.IsNullOrWhiteSpace(searchTerm))
+        {
+            throw new ArgumentException("Enter the name you want to search");
+        }
+        return members.Where(m => m.Name.Contains(searchTerm, StringComparison.OrdinalIgnoreCase)).ToList();
+    }
+
+    public List<UniversityMember> GetMembersSortedByName()
+    {
+        return members
+            .OrderByDescending(m => m.Age )
+            .ThenBy(m=> m.Name)
+            .ToList();
+        
+    }
+
+    public List<UniversityMember> GetMembersAboveAge(int age)
+    {
+        if (age < 0)
+        {
+        throw new ArgumentOutOfRangeException(nameof(age), "Age is less than 0");
+
+        }
+        return members.FindAll(m=> m.Age > age);
+    }
+
+    public List<UniversityMember> GetMembers(int pageNumber, int pageSize)
+    {
+        if (pageNumber < 1 || pageSize <= 0)
+        {
+            throw new ArgumentOutOfRangeException( "Page number and size cannot be 0!");
+        }
+        
+        int recordsToSkip = (pageNumber - 1) * pageSize;
+
+        return members.Skip(recordsToSkip)
+                  .Take(pageSize)
+                  .ToList();
+    }
+
+    public int GetTotalPages(int pageSize)
+    {
+        if (pageSize <= 0)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(pageSize), "Page size must be greater than 0.");
+        }
+
+        int totalpages = (members.Count()+ pageSize-1)/pageSize;
+        return totalpages;
+    }
+
+    public List<UniversityMember> GetMembersSortedByAge(int pageNumber, int pageSize)
+    {
+        if (pageSize <= 0)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(pageSize), "Page size must be greater than 0.");
+        }
+
+        if (pageNumber < 1)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(pageNumber), "Page number must be at least 1.");
+        }
+
+        int recordsToSkip = (pageNumber - 1) * pageSize;
+
+        return members
+            .OrderByDescending(m => m.Age)
+            .ThenBy(m => m.Name)
+            .Skip(recordsToSkip)
+            .Take(pageSize)
+            .ToList();
+
+
+    }
+
+    public List<Student> GetStudentsSortedByName(int pageNumber, int pageSize)
+    {
+        if (pageSize <= 0)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(pageSize), "Page size must be greater than 0.");
+        }
+
+        if (pageNumber < 1)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(pageNumber), "Page number must be at least 1.");
+        }
+        int recordsToSkip = (pageNumber - 1) * pageSize;
+
+        return members
+            .OfType<Student>()
+            .OrderBy(s=>s.Name)
+            .Skip(recordsToSkip)
+            .Take(pageSize)
+            .ToList();
+
+
+    }
+
+    public List<Student> GetTopStudents(int pageNumber, int pageSize)
+    {
+        if (pageSize <= 0)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(pageSize), "Page size must be greater than 0.");
+        }
+
+        if (pageNumber < 1)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(pageNumber), "Page number must be at least 1.");
+        }
+        int recordsToSkip = (pageNumber - 1) * pageSize;
+
+        return members
+            .OfType<Student>()
+            .Where(s => s.GPA >= 3.5)
+            .OrderByDescending(s=>s.GPA)
+            .Skip(recordsToSkip)
+            .Take(pageSize)
+            .ToList();
+    }
+
+    public List<Student> GetStudentsByGPARange(double minGPA, double maxGPA)
+    {
+        if (double.IsNaN(minGPA) || double.IsNaN(maxGPA))
+        {
+            throw new ArgumentException("Mininum or Maximum GPA cannot be 0!");
+        }
+        if(minGPA > maxGPA)
+        {
+            throw new ArgumentException("Minimum GPA must be less than Maximum GPA!");
+
+        }
+        if (minGPA < 0)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(minGPA), "Minimum GPA must be greater than 0.");
+        }
+
+        if (maxGPA > 4)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(maxGPA), "Maximum GPA must be at least 4.");
+        }
+
+
+        return members
+            .OfType<Student>()
+            .Where(s=> s.GPA >= minGPA && s.GPA <= maxGPA)
+            .ToList();
+    }
+
+    public int UpdateStudentsBelowGPA(double threshold, double newGPA)
+    {
+        if (double.IsNaN(threshold) || double.IsNaN(newGPA))
+        {
+            throw new ArgumentException("GPA values cannot be NaN.");
+        }
+
+        if (threshold < 0 || threshold > 4)
+        {
+            throw new ArgumentOutOfRangeException(nameof(threshold));
+        }
+
+        if (newGPA < 0 || newGPA > 4)
+        {
+            throw new ArgumentOutOfRangeException(nameof(newGPA));
+        }
+
+        List<Student> studentsToUpdate = members
+            .OfType<Student>()
+            .Where(s => s.GPA < threshold)
+            .ToList();
+
+        foreach (Student student in studentsToUpdate)
+        {
+            student.UpdateGPA(newGPA);
+        }
+
+        return studentsToUpdate.Count;
+    }
+
+    public double GetAverageStudentGPA()
+    {
+        List<Student> students = members.OfType<Student>().ToList();
+
+        if (students.Count == 0)
+        {
+            return 0;
+        }
+
+        return students.Average(s => s.GPA);
+    }
+
+    public double GetHighestStudentGPA()
+    {
+        List<Student> students = members.OfType<Student>().ToList();
+
+        if (students.Count == 0)
+        {
+            return 0;
+        }
+
+      return students.Max(s => s.GPA);
+    }
+
+    public double GetLowestStudentGPA()
+    {
+        List<Student> students = members.OfType<Student>().ToList();
+
+        if (students.Count == 0)
+        {
+            return 0;
+        }
+
+        return students.Min(s => s.GPA);
+    }
+
+    public Student? FindStudentByGPA(double gpa)
+    {
+        return members
+            .OfType<Student>()
+            .FirstOrDefault(s=> s.GPA == gpa);
+    }
+
+    public bool HasStudentsBelowGPA(double threshold)
+    {
+        if (double.IsNaN(threshold) || threshold < 0 || threshold > 4)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(threshold), "Threshold must be between 0 and 4.");
+        }
+        return members.OfType<Student>().Any(s=> s.GPA < threshold);
+    }
+
+    public bool AreAllStudentsAboveGPA(double threshold)
+    {
+        if (double.IsNaN(threshold) || threshold < 0 || threshold > 4)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(threshold), "Threshold must be between 0 and 4.");
+        }
+        return members.OfType<Student>().All(s => s.GPA >= threshold);
+    }
+
+    public List<string> GetNamesOfStudentsAboveGPA(double threshold)
+    {
+        if (double.IsNaN(threshold) || threshold < 0 || threshold > 4)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(threshold), "Threshold must be between 0 and 4.");
+        }
+
+        return members
+            .OfType<Student>()
+            .Where(s => s.GPA > threshold)
+            .Select(s => s.Name)
+            .ToList();
+    }
+
+    public void DisplayStudentsByGPAClassification()
+    {
+        var groupedStudents = members
+            .OfType<Student>()
+            .GroupBy(s=>s.GPA>=3.5 
+            ? "Excellent"
+            : s.GPA >= 3.0 
+            ? "Good"
+            : "Need Improvement");
+
+        foreach (var student in groupedStudents)
+        {
+            Console.WriteLine(student.Key);
+
+            foreach(Student stud in student)
+            {
+                Console.WriteLine($"{stud.Name} - GPA: {stud.GPA}");
+            }
+        }
+    }
+
+    public void DisplayMembersByRole()
+    {
+        var groupedMembers = members
+            .GroupBy(m => m.GetType().Name);
+
+        foreach (var group in groupedMembers)
+        {
+            Console.WriteLine(group.Key);
+
+            
+            foreach (var member in group)
+            {
+                Console.WriteLine(member.Name);
+            }
+            
+        }
+    }
+
+    public void DisplayAdministratorsByDepartment()
+    {
+        var groupedAdmins = members
+            .OfType<Administrator>()
+            .GroupBy(a => a.Department);
+
+        foreach(var group in groupedAdmins)
+        {
+            Console.WriteLine(group.Key);
+
+            foreach(Administrator admin in group)
+            {
+                Console.WriteLine(admin.Name);
+            }
+        }
+    }
+
+    public void DisplayMemberCountByRole()
+    {
+        var groupedMembers = members
+            .GroupBy(m => m.GetType().Name);
+
+        foreach (var group in groupedMembers)
+        {
+            Console.WriteLine(group.Key);
+            Console.WriteLine(group.Count());
+        }
+    }
+
+    public void DisplayAverageGPAByClassification()
+    {
+        var groupedStudents = members
+            .OfType<Student>()
+            .GroupBy(s => s.GPA >= 3.5
+                ? "Excellent"
+                : s.GPA >= 3.0
+                    ? "Good"
+                    : "Needs Improvement");
+
+        foreach (var group in groupedStudents)
+        {
+            Console.WriteLine($"{group.Key}: Average GPA = {group.Average(s => s.GPA)}");
+
+        }
+    }
+
+    public void DisplayTopStudentByClassification()
+    {
+        var groupedStudents = members
+            .OfType<Student>()
+            .GroupBy(s => s.GPA >= 3.5
+                ? "Excellent"
+                : s.GPA >= 3.0
+                    ? "Good"
+                    : "Needs Improvement");
+
+       foreach(var group in groupedStudents)
+        {
+            double highestGPA = group.Max(s => s.GPA);
+            Student? topStudent = group.FirstOrDefault(s => s.GPA == highestGPA);
+            Console.WriteLine($"{group.Key}: {topStudent?.Name} - {highestGPA:F2}");
+        }
+    }
+
+    public void DisplayAllTopStudentsByClassification()
+    {
+        var groupedStudents = members
+            .OfType<Student>()
+            .GroupBy(s => s.GPA >= 3.5
+                ? "Excellent"
+                : s.GPA >= 3.0
+                    ? "Good"
+                    : "Needs Improvement");
+
+        foreach( var group in groupedStudents)
+        {
+            double highestGPA = group.Max(s => s.GPA);
+            List<Student> topStudents = group.Where(s => s.GPA == highestGPA).ToList();
+
+            Console.WriteLine(group.Key);
+            foreach ( var student in topStudents)
+            {
+
+            Console.WriteLine($"{student.Name} - {highestGPA:F2}");
+            }
+        }
+    }
+
+    public void DisplayTotalGPAByClassification()
+    {
+        var groupedStudents = members
+            .OfType<Student>()
+            .GroupBy(s => s.GPA >= 3.5
+                ? "Excellent"
+                : s.GPA >= 3.0
+                    ? "Good"
+                    : "Needs Improvement");
+
+        // Your implementation
+        foreach (var group in groupedStudents)
+        {
+            Console.WriteLine($"{group.Key}: Average GPA = {group.Sum(s => s.GPA)}");
+        }
+    }
+
+    public void DisplayDepartmentStatistics()
+    {
+        var groupedAdmins = members
+            .OfType<Administrator>()
+            .GroupBy(a => a.Department);
+
+        foreach(var group in groupedAdmins)
+        {
+            Console.WriteLine(group.Key, group.Count());
+        }
+    }
+
+    public void DisplayStudentPerformanceReport()
+    {
+        var groupedStudents = members
+            .OfType<Student>()
+            .GroupBy(s => s.GPA >= 3.5
+                ? "Excellent"
+                : s.GPA >= 3.0
+                    ? "Good"
+                    : "Needs Improvement");
+
+
+        foreach(var group in groupedStudents)
+        {
+            Console.WriteLine($"\nClassification: {group.Key}");
+            Console.WriteLine($"Number of students: {group.Count()}");
+            Console.WriteLine($"Average GPA: {group.Average(s => s.GPA):F2}");
+            Console.WriteLine($"Highest GPA: {group.Max(s => s.GPA):F2}");
+        }
+    }
+
+    public List<string> GetNamesOfAllStudents()
+    {
+        return members
+            .OfType<Student>()
+            .Select(s => s.Name)
+            .ToList();
+    }
+    public List<string> GetExcellentStudentNames()
+    {
+        return members
+           .OfType<Student>()
+           .Where(s => s.GPA >= 3.5)
+           .Select(s => s.Name)
+           .ToList();
+    }
+
+    public void DisplayStudentNamesAndGPA()
+    {
+        var studentGroup = members
+           .OfType<Student>()
+           .Where(s => s.GPA >= 3.5)
+           .Select(s => new { 
+                s.Name,
+                s.GPA
+           })
+           .ToList();
+
+        foreach(var student in studentGroup)
+        {
+            Console.WriteLine($"{student.Name} - GPA: {student.GPA:F2}");
+        }
+    }
+
+    public List<string> GetStudentSummary()
+    {
+            return members
+            .OfType<Student>()
+            .Select (s => new
+                      { s.Name,
+                        s.StudentId,
+                        s.GPA})
+            .Select(s=> $"{s.Name} | {s.StudentId} | {s.GPA:F2}")
+            .ToList();  
+    }
+
+    public List<LecturerSummaryDto> GetLecturerSummaries()
+    {
+        return members
+            .OfType<Lecturer>()
+            .Select(l=> new LecturerSummaryDto
+            {
+               Name= l.Name,
+               EmployeeId = l.EmployeeId,
+               Salary = l.Salary
+            })
+           .ToList() ;
+    }
+
+    public async Task AddStudentAsync(CreateStudentDto dto)
+    {
+
+        ArgumentNullException.ThrowIfNull(dto);
+        if (string.IsNullOrWhiteSpace(dto.Name))
+        {
+            throw new ArgumentException(
+                "Student name cannot be empty.",
+                nameof(dto.Name));
+        }
+
+        if (string.IsNullOrWhiteSpace(dto.StudentId))
+        {
+            throw new ArgumentException(
+                "Student's Id cannot be empty.",
+                nameof(dto.StudentId));
+        }
+
+        bool idExists = await _context.UniversityMembers.OfType<Student>().AnyAsync(s => s.StudentId == dto.StudentId);
+        if (idExists)
+        {
+            throw new ArgumentException(nameof(dto.StudentId), "Student already exists!");
+        }
+
+        if (dto.Age <= 0)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(dto.Age), "Age must be greater than zero.");
+        }
+
+        if (double.IsNaN(dto.GPA) || dto.GPA < 0 || dto.GPA > 4)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(dto.GPA), "GPA must be between 0 and 4.");
+        }
+        Student student = new(dto.Name, dto.Age, dto.StudentId, dto.GPA);
+        _context.UniversityMembers.Add(student);
+        await _context.SaveChangesAsync();
+    }
+}
