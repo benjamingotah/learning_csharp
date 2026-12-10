@@ -2,6 +2,7 @@
 using UniversityManagement.API.Models;
 using UniversityManagement.API.DTOs;
 using UniversityManagement.API.Services;
+using Microsoft.Identity.Client;
 
 namespace UniversityManagement.API.Controllers;
 
@@ -17,9 +18,9 @@ public class StudentsController : ControllerBase
     }
 
     [HttpGet]
-    public ActionResult<List<Student>> GetAllStudents()
+    public async Task<ActionResult<List<Student>>> GetAllStudents()
     {
-        var students = _universityService.GetAllStudents();
+        var students = await _universityService.GetAllStudentsAsync();
         return Ok(students);
     }
 
@@ -47,4 +48,53 @@ public class StudentsController : ControllerBase
         return Ok(student);
     }
 
+    [HttpPut("{studentId}/gpa")]
+    public async Task<IActionResult> UpdateStudentGPA(string studentId, UpdateStudentGpaDto dto)
+    {
+        if (string.IsNullOrWhiteSpace(studentId))
+        {
+            return BadRequest("Student ID is required.");
+        }
+
+
+        try
+        {
+            await _universityService.UpdateStudentGPAAsync(studentId, dto.GPA);
+            return Ok(new
+            {
+                Message = "Student GPA updated successfully!",
+                NewGPA = dto.GPA
+            });
+        }
+        catch (KeyNotFoundException)
+        {
+            return NotFound("Student not found");
+        }
+        catch(ArgumentOutOfRangeException ex)
+        {
+            return BadRequest(ex.Message);
+        }
+        
+    }
+    [HttpDelete("{studentId}")]
+
+    public async Task<IActionResult> DeleteStudent(string studentId)
+    {
+        try
+        {
+            await _universityService.DeleteStudentAsync(studentId);
+            return Ok($"student ID {studentId} deleted successfully!");
+        }
+        catch(KeyNotFoundException)
+        {
+            return NotFound($"Student with ID {studentId} was not found.");
+        }
+    }
+
+    [HttpGet("members")]
+    public async Task<ActionResult<List<UniversityMember>>> GetAllMembers()
+    {
+       var members = await _universityService.GetAllMembersAsync();
+        return Ok(members);
+    }
 }

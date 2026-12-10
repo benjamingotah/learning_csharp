@@ -14,7 +14,7 @@ public class UniversityService
     }
     private List<UniversityMember> members = new();
 
-    public async Task<Student>? FindStudentAsync(string studentId)
+    public async Task<Student?> FindStudentAsync(string studentId)
     {
         return await _context.UniversityMembers
             .OfType<Student>()
@@ -54,44 +54,60 @@ public class UniversityService
 
     }
 
-    public List<Student> GetAllStudents()
+    public async Task<List<Student>> GetAllStudentsAsync()
     {
-        return _context.UniversityMembers.OfType<Student>().ToList();
+        return await _context.UniversityMembers.OfType<Student>().ToListAsync();
     }
 
-    public List<UniversityMember> GetAllMembers()
+    public async Task<List<UniversityMember>> GetAllMembersAsync()
     {
-        return new List<UniversityMember>(members);
+        return await _context.UniversityMembers.ToListAsync();
+
     }
 
 
-    public Lecturer? FindLecturer(string employeeId)
+    public async Task<Lecturer?> FindLecturerAsync(string employeeId)
     {
-        return members
+        return await _context.UniversityMembers
             .OfType<Lecturer>()
-            .FirstOrDefault(l=>l.EmployeeId == employeeId);
+            .FirstOrDefaultAsync(l=>l.EmployeeId == employeeId);
     }
-    public Administrator? FindAdministrator(string employeeId)
+    public async Task<Administrator?> FindAdministratorAsync(string employeeId)
     {
-        return members
+        return await _context.UniversityMembers
             .OfType<Administrator>()
-            .FirstOrDefault(a=>a.EmployeeId == employeeId);
+            .FirstOrDefaultAsync(a=>a.EmployeeId == employeeId);
     }
 
-    public UniversityMember? FindMemberByName(string name)
+    public async Task<UniversityMember?> FindMemberByNameAsync(string name)
     {
-        return members
-            .FirstOrDefault(m=>m.Name == name);
+        return await _context.UniversityMembers
+            .FirstOrDefaultAsync(m=>m.Name == name);
     }
 
 
-    public  Task<int> RemoveStudentAsync(string studentId)
+    //public  Task<int> RemoveStudentAsync(string studentId)
+    //{
+
+    //    int removedCount = _context.UniversityMembers.OfType<Student>().(s => s is Student student && student.StudentId == studentId);
+    //    return Task.FromResult(removedCount);
+    //}
+
+    public async Task DeleteStudentAsync(string studentId)
     {
-
-        int removedCount = members.RemoveAll(s => s is Student student && student.StudentId == studentId);
-        return Task.FromResult(removedCount);
+        Student? student = await FindStudentAsync(studentId);
+        if (student == null)
+        {
+            throw new KeyNotFoundException("Student does not exist");
+        }
+         _context.UniversityMembers.Remove(student);
+         await _context.SaveChangesAsync();
     }
-
+    
+    public async Task<UniversityMember?> FindMemberByIdAsync(int id)
+    {
+        return await _context.UniversityMembers.FirstOrDefaultAsync(m => m.Id == id);
+    }
     public int RemoveLecturer(string employeeId)
     {
         return members.RemoveAll(l=> l is Lecturer lecturer && lecturer.EmployeeId == employeeId);
@@ -102,9 +118,11 @@ public class UniversityService
         return members.RemoveAll(a=> a is Administrator admin && admin.EmployeeId == employeeId);
     }
 
-    public bool RemoveMember(UniversityMember member)
+    public async Task RemoveMemberAsync(UniversityMember member)
     {
-       return members.Remove(member);
+        ArgumentNullException.ThrowIfNull(member);
+         _context.UniversityMembers.Remove(member);
+       await _context.SaveChangesAsync();
     }
 
     public async Task UpdateStudentGPAAsync(string studentId, double newGPA)
@@ -122,21 +140,6 @@ public class UniversityService
         await _context.SaveChangesAsync();
     }
 
-    //public int GetStudentCount()
-    //{
-    //  return members.OfType<Student>().Count();
-    //}
-
-    //public int GetLecturerCount()
-    //{
-    //    return members.OfType<Lecturer>().Count();
-    //}
-
-    //public int GetAdministratorCount()
-    //{
-    //    return members.OfType<Administrator>().Count();
-
-    //}
 
     public int GetMemberCount<T>() where T : UniversityMember
     {
@@ -666,7 +669,9 @@ public class UniversityService
         bool idExists = await _context.UniversityMembers.OfType<Student>().AnyAsync(s => s.StudentId == dto.StudentId);
         if (idExists)
         {
-            throw new ArgumentException(nameof(dto.StudentId), "Student already exists!");
+            throw new ArgumentException(
+                        "Student already exists!",
+                         nameof(dto.StudentId));
         }
 
         if (dto.Age <= 0)
