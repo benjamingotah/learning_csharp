@@ -147,13 +147,13 @@ public class UniversityService
     }
 
    
-    public List<UniversityMember> SearchMembersByName(string searchTerm)
+    public async Task<List<UniversityMember>> SearchMembersByNameAsync(string searchTerm)
     {
         if (string.IsNullOrWhiteSpace(searchTerm))
         {
             throw new ArgumentException("Enter the name you want to search");
         }
-        return members.Where(m => m.Name.Contains(searchTerm, StringComparison.OrdinalIgnoreCase)).ToList();
+        return await  _context.UniversityMembers.Where(m => m.Name.Contains(searchTerm)).ToListAsync();
     }
 
     public List<UniversityMember> GetMembersSortedByName()
