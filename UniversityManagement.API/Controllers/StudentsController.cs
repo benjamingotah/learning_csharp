@@ -107,7 +107,7 @@ public class StudentsController : ControllerBase
     }
 
     [HttpGet("gpa-statistics")]
-    public async Task<ActionResult<List<StudentGpaStatisticsDto>>> GetStudentStatistics()
+    public async Task<ActionResult<StudentGpaStatisticsDto>> GetStudentStatistics()
     {
         var result = await _universityService.GetStudentGpaStatisticsAsync();
         return Ok(result);
