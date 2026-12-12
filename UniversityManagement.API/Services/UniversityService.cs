@@ -141,9 +141,9 @@ public class UniversityService
     }
 
 
-    public int GetMemberCount<T>() where T : UniversityMember
+    public async Task<int> GetMemberCountAsync()
     {
-       return members.OfType<T>().Count();
+       return await _context.UniversityMembers.CountAsync();
     }
 
    
@@ -156,12 +156,20 @@ public class UniversityService
         return await  _context.UniversityMembers.Where(m => m.Name.Contains(searchTerm)).ToListAsync();
     }
 
-    public List<UniversityMember> GetMembersSortedByName()
+    public async  Task<List<UniversityMember>> GetMembersSortedByNameAsync()
     {
-        return members
+        return await _context.UniversityMembers
+            .OrderBy(m => m.Age )
+            .ThenBy(m=> m.Name)
+            .ToListAsync();
+        
+    }
+    public async  Task<List<UniversityMember>> GetMembersSortedByNameDescendingAsync()
+    {
+        return await _context.UniversityMembers
             .OrderByDescending(m => m.Age )
             .ThenBy(m=> m.Name)
-            .ToList();
+            .ToListAsync();
         
     }
 
@@ -175,18 +183,22 @@ public class UniversityService
         return members.FindAll(m=> m.Age > age);
     }
 
-    public List<UniversityMember> GetMembers(int pageNumber, int pageSize)
+    public async Task<List<UniversityMember>> GetMembersPagedAsync(int pageNumber, int pageSize)
     {
-        if (pageNumber < 1 || pageSize <= 0)
-        {
-            throw new ArgumentOutOfRangeException( "Page number and size cannot be 0!");
-        }
-        
+        if (pageNumber < 1)
+            throw new ArgumentOutOfRangeException(nameof(pageNumber));
+
+        if (pageSize < 1)
+            throw new ArgumentOutOfRangeException(nameof(pageSize));
+
         int recordsToSkip = (pageNumber - 1) * pageSize;
 
-        return members.Skip(recordsToSkip)
-                  .Take(pageSize)
-                  .ToList();
+        return await _context.UniversityMembers
+            .OrderBy(m => m.Name)
+            .ThenBy(m=> m.Id)
+            .Skip(recordsToSkip)
+            .Take(pageSize)
+            .ToListAsync();
     }
 
     public int GetTotalPages(int pageSize)
@@ -201,7 +213,7 @@ public class UniversityService
         return totalpages;
     }
 
-    public List<UniversityMember> GetMembersSortedByAge(int pageNumber, int pageSize)
+    public async Task<List<UniversityMember>> GetMembersSortedByAgeAsync(int pageNumber, int pageSize)
     {
         if (pageSize <= 0)
         {
@@ -217,12 +229,12 @@ public class UniversityService
 
         int recordsToSkip = (pageNumber - 1) * pageSize;
 
-        return members
+        return await _context.UniversityMembers
             .OrderByDescending(m => m.Age)
             .ThenBy(m => m.Name)
             .Skip(recordsToSkip)
             .Take(pageSize)
-            .ToList();
+            .ToListAsync();
 
 
     }
@@ -336,41 +348,48 @@ public class UniversityService
         return studentsToUpdate.Count;
     }
 
-    public double GetAverageStudentGPA()
+    public async Task<double?> GetAverageStudentGpaAsync()
     {
-        List<Student> students = members.OfType<Student>().ToList();
-
-        if (students.Count == 0)
-        {
-            return 0;
-        }
-
-        return students.Average(s => s.GPA);
+      return await _context.UniversityMembers.OfType<Student>().Select(s=>(double?)s.GPA).AverageAsync() ?? 0;
     }
 
-    public double GetHighestStudentGPA()
+    public async Task<double?> GetHighestStudentGPAAsync()
     {
-        List<Student> students = members.OfType<Student>().ToList();
-
-        if (students.Count == 0)
-        {
-            return 0;
-        }
-
-      return students.Max(s => s.GPA);
+      return await _context.UniversityMembers.OfType<Student>().Select(s=> (double?)s.GPA).MaxAsync();
+    }
+    public async Task<double?> GetLowestStudentGPAAsync()
+    {
+      return await _context.UniversityMembers.OfType<Student>().Select(s=> (double?)s.GPA).MinAsync() ?? 0;
     }
 
-    public double GetLowestStudentGPA()
+
+    public async Task<StudentGpaStatisticsDto> GetStudentGpaStatisticsAsync()
     {
-        List<Student> students = members.OfType<Student>().ToList();
-
-        if (students.Count == 0)
+        return new StudentGpaStatisticsDto
         {
-            return 0;
-        }
+            TotalStudents = await _context.UniversityMembers
+                .OfType<Student>()
+                .CountAsync(),
 
-        return students.Min(s => s.GPA);
+            HighestGPA = await _context.UniversityMembers
+                .OfType<Student>()
+                .Select(s => (double?)s.GPA)
+                .MaxAsync(),
+
+            LowestGPA = await _context.UniversityMembers
+                .OfType<Student>()
+                .Select(s => (double?)s.GPA)
+                .MinAsync(),
+
+            AverageGPA = await _context.UniversityMembers
+                .OfType<Student>()
+                .Select(s => (double?)s.GPA)
+                .AverageAsync()
+        };
     }
+
+
+
 
     public Student? FindStudentByGPA(double gpa)
     {
@@ -399,7 +418,7 @@ public class UniversityService
         return members.OfType<Student>().All(s => s.GPA >= threshold);
     }
 
-    public List<string> GetNamesOfStudentsAboveGPA(double threshold)
+    public async Task<List<string>> GetNamesOfStudentsAboveGPA(double threshold)
     {
         if (double.IsNaN(threshold) || threshold < 0 || threshold > 4)
         {
@@ -407,33 +426,41 @@ public class UniversityService
                 nameof(threshold), "Threshold must be between 0 and 4.");
         }
 
-        return members
+        return await _context.UniversityMembers
             .OfType<Student>()
             .Where(s => s.GPA > threshold)
             .Select(s => s.Name)
-            .ToList();
+            .ToListAsync();
     }
 
-    public void DisplayStudentsByGPAClassification()
+
+    public async Task<List<GpaClassificationDto>> GetStudentsByGPAClassificationAsync()
     {
-        var groupedStudents = members
+        var students = await _context.UniversityMembers
             .OfType<Student>()
-            .GroupBy(s=>s.GPA>=3.5 
+            .ToListAsync();
+
+        var groupedStudents = students.GroupBy(s => s.GPA >= 3.5
             ? "Excellent"
-            : s.GPA >= 3.0 
-            ? "Good"
-            : "Need Improvement");
+            : s.GPA >= 3.0
+                ? "Good"
+                : "Needs Improvement");
 
-        foreach (var student in groupedStudents)
+        var result = groupedStudents.Select(group => new GpaClassificationDto
         {
-            Console.WriteLine(student.Key);
+            Category = group.Key,
 
-            foreach(Student stud in student)
+            Students = group.Select(s => new StudentGpaDto
             {
-                Console.WriteLine($"{stud.Name} - GPA: {stud.GPA}");
-            }
-        }
+                Name = s.Name,
+                StudentId = s.StudentId,
+                GPA = s.GPA
+            }).ToList()
+        }).ToList();
+
+        return result;
     }
+
 
     public void DisplayMembersByRole()
     {

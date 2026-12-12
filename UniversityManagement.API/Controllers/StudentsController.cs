@@ -3,6 +3,7 @@ using UniversityManagement.API.Models;
 using UniversityManagement.API.DTOs;
 using UniversityManagement.API.Services;
 using Microsoft.Identity.Client;
+using Microsoft.EntityFrameworkCore.Metadata.Conventions;
 
 namespace UniversityManagement.API.Controllers;
 
@@ -97,4 +98,21 @@ public class StudentsController : ControllerBase
        var members = await _universityService.GetAllMembersAsync();
         return Ok(members);
     }
+
+    [HttpGet("gpa-classifications")]
+    public async Task<ActionResult<List<GpaClassificationDto>>> GetStudentGpaClassification()
+    {
+       var result = await _universityService.GetStudentsByGPAClassificationAsync();
+        return Ok(result);
+    }
+
+    [HttpGet("gpa-statistics")]
+    public async Task<ActionResult<List<StudentGpaStatisticsDto>>> GetStudentStatistics()
+    {
+        var result = await _universityService.GetStudentGpaStatisticsAsync();
+        return Ok(result);
+
+    }
+
+    
 }
